@@ -11,17 +11,25 @@ public class CourseModel: ObservableObject {
     
     /// Factory constructor for graduate student to create a new model from network
     /// - Returns: A new model loaded from network
-    public static func freshLoadForGraduate() async throws -> CourseModel {
-        let (courses, currentSemester) = try await GraduateCourseStore.shared.getRefreshedCourses()
+    @MainActor public static func freshLoadForGraduate() async throws -> CourseModel {
+        let session = CourseWidgetSchedule.sessionID
+        let previousSemester = (try? loadCache(for: .grad))?.semester
+        let (courses, fetchedSemester) = try await GraduateCourseStore.shared.getRefreshedCourses()
+        var currentSemester = fetchedSemester
+        if currentSemester.semesterId == previousSemester?.semesterId {
+            currentSemester.startDate = previousSemester?.startDate ?? currentSemester.startDate
+        }
         let week = computeWeekOffset(from: currentSemester.startDate, courses: courses)
         let model = CourseModel(studentType: .grad, courses: courses, semester: currentSemester, semesters: [], week: week)
         model.refreshCache()
+        CourseWidgetSchedule.publish(semester: currentSemester, courses: courses, sessionID: session)
         return model
     }
     
     /// Factory constructor for undergraduate student to create a new model from network
     /// - Returns: A new model loaded from network
-    public static func freshLoadForUndergraduate() async throws -> CourseModel {
+    @MainActor public static func freshLoadForUndergraduate() async throws -> CourseModel {
+        let session = CourseWidgetSchedule.sessionID
         let (semesters, currentSemesterFromServer) = try await UndergraduateCourseStore.shared.getRefreshedSemesters()
         guard !semesters.isEmpty else {
             let description = String(localized: "Semester list is empty", bundle: .module)
@@ -34,6 +42,9 @@ public class CourseModel: ObservableObject {
         let week = computeWeekOffset(from: startDate, courses: courses)
         let model = CourseModel(studentType: .undergrad, courses: courses, semester: currentSemester, semesters: semesters, week: week)
         model.refreshCache()
+        if currentSemesterFromServer != nil {
+            CourseWidgetSchedule.publish(semester: currentSemester, courses: courses, sessionID: session)
+        }
         return model
     }
     
@@ -169,8 +180,11 @@ public class CourseModel: ObservableObject {
         guard studentType == .undergrad else {
             return
         }
+        let session = CourseWidgetSchedule.sessionID
+        let requestedSemester = semester
         do {
-            courses = try await UndergraduateCourseStore.shared.getRefreshedCourses(semester: semester)
+            let refreshedCourses = try await UndergraduateCourseStore.shared.getRefreshedCourses(semester: requestedSemester)
+            courses = refreshedCourses
             let (semesters, currentSemester) = try await UndergraduateCourseStore.shared.getRefreshedSemesters()
             guard !semesters.isEmpty else {
                 let description = String(localized: "Semester list is empty", bundle: .module)
@@ -182,6 +196,10 @@ public class CourseModel: ObservableObject {
             }
 
             refreshCache()
+            if var currentSemester, currentSemester.semesterId == requestedSemester.semesterId {
+                currentSemester.startDate = requestedSemester.startDate ?? currentSemester.startDate
+                CourseWidgetSchedule.publish(semester: currentSemester, courses: refreshedCourses, sessionID: session)
+            }
         } catch {
             networkError = error
         }
@@ -189,27 +207,34 @@ public class CourseModel: ObservableObject {
 
     /// Refresh graduate courses.
     @MainActor public func refreshForGraduate() async {
+        let session = CourseWidgetSchedule.sessionID
         do {
             guard studentType == .grad else {
                 throw LocatableError()
             }
-            let (courses, semester) = try await GraduateCourseStore.shared.getRefreshedCourses()
+            let (courses, fetchedSemester) = try await GraduateCourseStore.shared.getRefreshedCourses()
+            var semester = fetchedSemester
+            if semester.semesterId == self.semester.semesterId {
+                semester.startDate = self.semester.startDate ?? semester.startDate
+            }
             self.courses = courses
             self.semester = semester
             self.semesters = []
             refreshCache()
+            CourseWidgetSchedule.publish(semester: semester, courses: courses, sessionID: session)
         } catch {
             networkError = error
         }
     }
     
     /// The semester start date received from server might be incorrect. This method support user to manually set the start date.
-    public func manualResetSemesterStartDate(startDate: Date) {
+    @MainActor public func manualResetSemesterStartDate(startDate: Date) {
         semester.startDate = startDate
         if let idx = semesters.firstIndex(of: semester) {
             semesters[idx].startDate = startDate
         }
         refreshCache()
+        CourseWidgetSchedule.updateSemesterStart(semester)
     }
     
     

@@ -47,6 +47,13 @@ class AppModel: ObservableObject {
         case .campus(let section):
             screen = .campus
             campusNavigator.campusSection.send(section)
+        case .courseWidget(let link):
+            guard CampusModel.shared.loggedIn else {
+                screen = .settings
+                return
+            }
+            screen = .campus
+            campusNavigator.openCourseWidget(link)
         case .forumHole(holeId: let holeId):
             screen = .forum
             forumNavigator.forumHole.send(holeId)
@@ -74,6 +81,7 @@ class AppModel: ObservableObject {
 public enum AppNavigations {
     /// `fduhole://navigation/campus?section=<section>`
     case campus(section: String)
+    case courseWidget(CourseWidgetLink)
     /// `fduhole://navigation/forum-hole?hole-id=<hole-id>`
     case forumHole(holeId: Int)
     /// `fduhole://navigation/forum-floor?floor-id=<floor-id>`
@@ -82,6 +90,9 @@ public enum AppNavigations {
     static func initialize(from url: URL) -> AppNavigations? {
         guard url.host == "navigation" else {
             return nil
+        }
+        if let link = CourseWidgetLink(url: url) {
+            return .courseWidget(link)
         }
         
         let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))

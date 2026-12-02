@@ -15,6 +15,10 @@ struct CampusNavigation<Label: View>: View {
                     .environmentObject(navigator)
                     .environmentObject(tabViewModel)
             }
+            .navigationDestination(for: CourseWidgetLink.self) { link in
+                CoursePage(widgetLink: link)
+                    .environmentObject(tabViewModel)
+            }
             .navigationDestination(for: Book.self) { book in
                 BookDetailPage(book)
                     .environmentObject(navigator)
@@ -69,6 +73,14 @@ public struct CampusContent: View {
                 appendDetail(value: section)
             }
         }
+        .onReceive(campusNavigator.$pendingCourseWidget) { link in
+            guard link != nil else { return }
+            Task { @MainActor in
+                if navigator.isCompactMode, let destination = campusNavigator.consumeCourseWidget() {
+                    appendDetail(value: destination)
+                }
+            }
+        }
     }
 }
 
@@ -103,6 +115,14 @@ public struct CampusDetail: View {
         .onReceive(campusNavigator.campusSection) { section in
             guard let section = CampusSection(rawValue: section) else { return }
             appendDetail(item: section, replace: false)
+        }
+        .onReceive(campusNavigator.$pendingCourseWidget) { link in
+            guard link != nil else { return }
+            Task { @MainActor in
+                if !navigator.isCompactMode, let destination = campusNavigator.consumeCourseWidget() {
+                    appendDetail(item: destination, replace: false)
+                }
+            }
         }
     }
 }

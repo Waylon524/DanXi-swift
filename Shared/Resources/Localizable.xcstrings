@@ -1,6 +1,71 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Class Schedule" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "课表" } }
+      }
+    },
+    "See your upcoming classes on the Home Screen or Lock Screen." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在主屏幕或锁屏查看接下来的课程。" } }
+      }
+    },
+    "Next Class" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "下一节" } }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "今天" } }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "明天" } }
+      }
+    },
+    "Open Danta to Sync Your Schedule" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开旦挞同步课表" } }
+      }
+    },
+    "Set the Semester Start Date in Danta" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开旦挞设置学期起始日期" } }
+      }
+    },
+    "No Classes" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无课" } }
+      }
+    },
+    "No Upcoming Classes" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂无后续课程" } }
+      }
+    },
+    "No More Upcoming Classes" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "没有更多课程" } }
+      }
+    },
+    "+%lld classes" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还有 %lld 节" } }
+      }
+    },
+    "%@, %@ to %@, %@, %@" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@，%@ 至 %@，%@，%@" } }
+      }
+    },
+    "%@, %@, %@, %@" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@，%@，%@，%@" } }
+      }
+    },
     "%@ kWh remains" : {
       "localizations" : {
         "zh-Hans" : {

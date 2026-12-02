@@ -10,8 +10,11 @@ import EventKitUI
 
 public struct CoursePage: View {
     @ObservedObject private var campusModel = CampusModel.shared
+    private let widgetLink: CourseWidgetLink?
     
-    public init() { }
+    public init(widgetLink: CourseWidgetLink? = nil) {
+        self.widgetLink = widgetLink
+    }
     
     public var body: some View {
         let asyncContentStyle = AsyncContentStyle {
@@ -41,21 +44,31 @@ public struct CoursePage: View {
         }
         
         AsyncContentView(style: asyncContentStyle) {
-            if let cachedModel = try? CourseModel.loadCache(for: campusModel.studentType) {
-                return cachedModel
+            let model: CourseModel
+            if let cachedModel = try? CourseModel.loadCache(for: campusModel.studentType),
+               widgetLink == nil || cachedModel.semester.semesterId == widgetLink?.semesterID {
+                model = cachedModel
+            } else {
+                switch campusModel.studentType {
+                case .undergrad:
+                    model = try await CourseModel.freshLoadForUndergraduate()
+                case .grad:
+                    model = try await CourseModel.freshLoadForGraduate()
+                case .staff:
+                    let description = String(localized: "Calendar for staff is not supported.", bundle: .module)
+                    throw LocatableError(description)
+                }
             }
 
-            switch campusModel.studentType {
-            case .undergrad:
-                return try await CourseModel.freshLoadForUndergraduate()
-            case .grad:
-                return try await CourseModel.freshLoadForGraduate()
-            case .staff:
-                let description = String(localized: "Calendar for staff is not supported.", bundle: .module)
-                throw LocatableError(description)
+            if let date = widgetLink?.date,
+               let semesterStart = model.semester.startDate,
+               let week = CourseWidgetSchedule.week(containing: date, semesterStart: semesterStart),
+               model.weekRange.contains(week) {
+                model.week = week
             }
+            return model
         } content: { (model : CourseModel) in
-            CalendarContent(model: model)
+            CalendarContent(model: model, widgetLink: widgetLink)
         }
         .id(campusModel.studentType) 
         .navigationTitle(String(localized: "Calendar", bundle: .module))
@@ -67,6 +80,7 @@ fileprivate struct CalendarContent: View {
     @EnvironmentObject private var tabViewModel: TabViewModel
     @ObservedObject private var campusModel = CampusModel.shared
     @StateObject var model: CourseModel
+    let widgetLink: CourseWidgetLink?
     @State private var showConflictBanner = true
     @State private var showErrorAlert = false
     @State private var showExportSheet = false
@@ -77,6 +91,13 @@ fileprivate struct CalendarContent: View {
     @AppStorage("calendar-theme-color") private var themeColor: ThemeColor = ThemeColor.none
     
     @ScaledMetric var minWidth = CalendarConfig.dx * 7
+
+    private var selectedDay: Int? {
+        guard let date = widgetLink?.date, let start = model.weekStart else { return nil }
+        let calendar = CourseWidgetSchedule.calendar
+        let day = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: date)).day
+        return day.flatMap { (0..<7).contains($0) ? $0 : nil }
+    }
     
     var body: some View {
         ScrollViewReader { proxy in
@@ -138,18 +159,25 @@ fileprivate struct CalendarContent: View {
                         ViewThatFits(in: .horizontal) {
                             GeometryReader { geometry in
                                 VStack(alignment: .leading, spacing: 0) {
-                                    DateHeader(model.weekStart)
+                                    DateHeader(model.weekStart, selectedDay: selectedDay)
                                     CalendarEvents()
                                 }
                                 .environment(\.calDimension, CalDimension(dx: geometry.size.width / 7))
                             }
                             .frame(minWidth: minWidth)
                             
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                VStack(spacing: 0) {
-                                    DateHeader(model.weekStart)
-                                    CalendarEvents()
-                                        .environment(\.courseTint, themeColor.color)
+                            ScrollViewReader { horizontalProxy in
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    VStack(spacing: 0) {
+                                        DateHeader(model.weekStart, selectedDay: selectedDay)
+                                        CalendarEvents()
+                                            .environment(\.courseTint, themeColor.color)
+                                    }
+                                }
+                                .task(id: selectedDay) {
+                                    if let selectedDay {
+                                        horizontalProxy.scrollTo(selectedDay, anchor: .center)
+                                    }
                                 }
                             }
                         }
@@ -193,6 +221,11 @@ fileprivate struct CalendarContent: View {
             Text(verbatim: model.networkError?.localizedDescription ?? "")
         }
         .environmentObject(model)
+        .task {
+            if widgetLink?.requestsSemesterStart == true, model.semester.startDate == nil {
+                showManualDateSelectionSheet = true
+            }
+        }
     }
     
 #if !os(watchOS)

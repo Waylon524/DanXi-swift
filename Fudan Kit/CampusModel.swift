@@ -15,9 +15,22 @@ public class CampusModel: ObservableObject {
     public static let shared = CampusModel()
     
     @Published public var studentType: StudentType {
-        didSet { CredentialStore.shared.studentType = studentType }
+        didSet {
+            CredentialStore.shared.studentType = studentType
+            #if os(iOS)
+            if studentType != oldValue {
+                CourseWidgetSchedule.updateSession(active: loggedIn && studentType != .staff, replacing: true)
+            }
+            #endif
+        }
     }
-    @Published public var loggedIn: Bool // cannot use computed property from credential store because it won't trigger SwiftUI reload
+    @Published public var loggedIn: Bool {
+        didSet {
+            #if os(iOS)
+            CourseWidgetSchedule.updateSession(active: loggedIn && studentType != .staff)
+            #endif
+        }
+    }
     private let clearableStores: [any ClearableStorage]
     
     public init() {
@@ -39,6 +52,9 @@ public class CampusModel: ObservableObject {
             SportsReservationStore.shared,
             ClassroomStore.shared
         ]
+        #if os(iOS)
+        CourseWidgetSchedule.updateSession(active: loggedIn && studentType != .staff)
+        #endif
     }
     
     public func login(username: String, password: String, challenge: AuthenticationAPI.CaptchaChallenge? = nil, verifyCode: String = "") async throws {
@@ -74,6 +90,11 @@ public class CampusModel: ObservableObject {
     /// - Warning:
     /// This may lead to following API calls to fail.
     public func forceLogin(username: String, password: String) {
+        #if os(iOS)
+        if let previous = CredentialStore.shared.credential, previous.username != username {
+            CourseWidgetSchedule.updateSession(active: false)
+        }
+        #endif
         CredentialStore.shared.credential = Credential(username: username, password: password)
         loggedIn = true
     }

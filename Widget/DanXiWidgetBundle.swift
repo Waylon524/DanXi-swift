@@ -6,6 +6,7 @@ struct DanXiWidgetBundle: WidgetBundle {
     var body: some Widget {
         WalletWidget()
         QRCodeWidget()
+        CourseWidget()
         if #available(iOS 16.1, *) {
             ElectricityWidget()
         }

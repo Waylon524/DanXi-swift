@@ -56,11 +56,13 @@ struct CourseView: View {
 struct DateHeader: View {
     let dateProvided: Bool
     let start: Date
+    let selectedDay: Int?
     @Environment(\.calendar) private var calendar
     @ScaledMetric private var dateFont = 15
     @ScaledMetric private var weekFont = 10
     
-    init(_ start: Date? = nil) {
+    init(_ start: Date? = nil, selectedDay: Int? = nil) {
+        self.selectedDay = selectedDay
         dateProvided = start != nil
         if let start = start {
             self.start = start
@@ -76,22 +78,22 @@ struct DateHeader: View {
     
     var body: some View {
         CalDimensionReader { dim in
-            ZStack {
+            HStack(spacing: 0) {
                 ForEach(0 ..< 7) { i in
-                    let point = CGPoint(x: dim.dx / 2 + CGFloat(i) * dim.dx, y: dim.y / 2)
                     let date = calendar.date(byAdding: .day, value: i, to: start)!
-                    let isToday = calendar.isDateInToday(date)
+                    let emphasized = selectedDay.map { $0 == i } ?? calendar.isDateInToday(date)
                     VStack(alignment: .center, spacing: 5) {
                         if dateProvided {
                             Text(date.formatted(.dateTime.month(.defaultDigits).day()))
-                                .foregroundColor(isToday ? .accentColor : .primary)
+                                .foregroundColor(emphasized ? .accentColor : .primary)
                                 .font(.system(size: dateFont))
                         }
                         Text(date.formatted(.dateTime.weekday(.abbreviated)))
                             .font(.system(size: weekFont))
                     }
-                    .fontWeight(isToday ? .bold : .regular)
-                    .position(point)
+                    .fontWeight(emphasized ? .bold : .regular)
+                    .frame(width: dim.dx, height: dim.y)
+                    .id(i)
                 }
             }
             .frame(height: dim.y)

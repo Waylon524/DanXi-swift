@@ -39,7 +39,9 @@ public actor GraduateCourseStore {
         var semester = fetchedSemester
         // The endpoint has no reliable semester start date. Preserve a cached or manually
         // configured date instead of replacing it with nil on every refresh.
-        semester.startDate = fetchedSemester.startDate ?? cachedSemester?.startDate
+        if semester.semesterId == cachedSemester?.semesterId {
+            semester.startDate = fetchedSemester.startDate ?? cachedSemester?.startDate
+        }
         try saveCache(courses: courses, semester: semester)
         return (courses, semester)
     }
