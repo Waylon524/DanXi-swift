@@ -349,10 +349,11 @@ extension Course {
     func exportEvents(for eventStore: EKEventStore, to calendar: EKCalendar, semesterStart: Date) throws {
         guard !onWeeks.isEmpty else { return }
         let onWeeks = self.onWeeks.sorted()
+        let eventLocation = LocationManager.calendarLocation(for: location)
         if let recurrentWeek = recurrentWeek {
             let event = EKEvent(eventStore: eventStore)
             event.title = name
-            event.location = location
+            event.location = eventLocation
             (event.startDate, event.endDate) = computeTime(from: semesterStart, on: onWeeks.first!)
             let recurrenceRule = EKRecurrenceRule(
                 recurrenceWith: .weekly,
@@ -366,7 +367,7 @@ extension Course {
             for week in onWeeks {
                 let event = EKEvent(eventStore: eventStore)
                 event.title = name
-                event.location = location
+                event.location = eventLocation
                 (event.startDate, event.endDate) = computeTime(from: semesterStart, on: week)
                 event.calendar = calendar
                 try eventStore.save(event, span: .thisEvent, commit: false)
